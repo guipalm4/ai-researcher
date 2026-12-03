@@ -42,6 +42,19 @@ Note que o caminho do provider usa o **número** do projeto (ex.: `473939301392`
 
 `.firebaserc` também precisa do seu project id (`"default": "<seu-project-id>"`) — é lido pelo Firebase CLI localmente; o `deploy.yml` já passa `--project` explícito e não depende dele.
 
+## Armadilhas ao provisionar na própria conta
+
+Quatro problemas que só aparecem quando alguém refaz este roteiro do zero, em um fork e com uma conta GCP nova:
+
+1. **Workflows desligados no fork.** O GitHub não ativa os workflows de um fork até o dono autorizar na aba **Actions**. Sem isso, o push na `main` não dispara nada e nenhum erro aparece. Habilite antes do primeiro push.
+2. **`Invalid project id: SEU_PROJECT_ID_AQUI`.** Enquanto o `.firebaserc` tiver o placeholder, o Firebase CLI falha dentro do repositório até em comandos como `login:list`. Troque o placeholder ou passe `--project <seu-project-id>` em cada comando.
+3. **`403 PERMISSION_DENIED` no `firebase projects:addfirebase`.** Aconteceu com uma conta que era dona do projeto, mas provavelmente ainda não tinha aceitado os termos de uso do Firebase. Resolvido adicionando o Firebase ao projeto GCP existente pelo [console](https://console.firebase.google.com), onde o aceite é feito.
+4. **Senha do banco no log local do `gcloud`.** O `gcloud` grava os argumentos de cada comando em `~/.config/gcloud/logs/`, inclusive o `--password` do `gcloud sql users create`. Antes de criar o `app_user`, desligue esse log na sessão do terminal:
+
+   ```bash
+   export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1
+   ```
+
 ## Bloco C — Deploy Zero
 
 Primeiro deploy real (`v1`) rodou verde ponta a ponta em `2026-08-08`: `apps/api` no Cloud Run (`ai-researcher-api`, `us-central1`) e `apps/web` no Firebase Hosting, via `.github/workflows/deploy.yml` autenticado por WIF.
