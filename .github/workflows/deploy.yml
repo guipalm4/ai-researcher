@@ -32,6 +32,12 @@ jobs:
   deploy:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Um deploy por vez: dois pushes seguidos na main entram em fila, em vez de
+    # correr em paralelo e deixar no ar a versão de quem terminar por último.
+    # Sem cancelar o que está rodando, pra não interromper um deploy no meio.
+    concurrency:
+      group: deploy-main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -76,4 +82,6 @@ jobs:
         run: pnpm turbo run build --filter=@hero/web
 
       - name: Deploy no Firebase Hosting
-        run: npx firebase-tools deploy --only hosting --project ${{ env.PROJECT_ID }} --non-interactive
+        # Versão fixa: sem ela o npx baixa a mais recente a cada execução, e uma
+        # mudança incompatível do CLI quebraria o deploy sem nenhum commit nosso.
+        run: npx firebase-tools@15.38.1 deploy --only hosting --project ${{ env.PROJECT_ID }} --non-interactive
