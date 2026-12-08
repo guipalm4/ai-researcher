@@ -101,6 +101,16 @@ pnpm capstone:check   # verificações de produção
 - Adicionar `any` sem comentário justificando. `unknown` com narrowing é preferível.
 - Escrever teste que depende de rede. Use fixtures ou fakes.
 
+**Ao criar, alterar ou remover recurso no GCP:**
+
+Atualize `docs/gcp-comandos-explicados.md` na mesma tarefa, depois que o comando funcionar. O arquivo é um guia de aprendizado de GCP para quem vem da AWS, e vale para tudo que muda a infraestrutura: API habilitada, role, secret, serviço, configuração de deploy.
+
+- Registre o comando que de fato funcionou, o que ele faz, por que foi necessário e o equivalente na AWS. Se não houver equivalente, diga isso.
+- Se algo deu errado no caminho, registre o erro e a solução em "O que deu errado". Separe causa confirmada de causa provável.
+- Siga a estrutura existente: seção nova para serviço novo, edição da seção atual para mudança em recurso que já está lá. Atualize também a tabela AWS → GCP e a de custos quando o recurso entrar nelas.
+- Use variáveis e placeholders. Nunca escreva project id, número do projeto, billing account, e-mail ou segredo reais.
+- `infra/README.md` continua sendo o registro do que existe. Se o recurso mudar esse estado, atualize os dois.
+
 ---
 
 ## Convenções
