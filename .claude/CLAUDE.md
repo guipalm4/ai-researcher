@@ -22,9 +22,13 @@ Bloco A (fundação GCP) está pronto: um projeto GCP próprio em `us-central1` 
 
 Bloco C (walking skeleton + deploy zero) está pronto: `apps/api` (Fastify, `GET /api/health` checando o Postgres de verdade via `pg`, com timeout e sem derrubar o processo se o banco cair) e `apps/web` (Angular 22, criado pela skill oficial `angular-new-app`, consumindo `/api/health` via `resource()`) rodam com `pnpm dev` (proxy local `/api` → `:3000`, sem CORS em lugar nenhum). `docker-compose.yml` na raiz sobe Postgres+pgvector efêmero, api e web via `infra/docker/*.Dockerfile` (build com `turbo prune --docker`). `.github/workflows/deploy.yml` builda/testa/lint, e em push pra `main` faz deploy da API no Cloud Run (imagem montada com `docker build` no runner e enviada ao Artifact Registry, sem Cloud Build) e do Angular no Firebase Hosting — autenticado por WIF, sem nenhum secret no GitHub (projeto, provider e service account vêm das variáveis `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER` e `GCP_DEPLOY_SERVICE_ACCOUNT`). `firebase.json` faz o rewrite `/api/**` → Cloud Run, mesma lógica do proxy local e do nginx do `docker-compose`. `scripts/capstone-check.ts` (`pnpm capstone:check --url <url>`) cobre os itens 1–3 do checklist (endpoint público, deploy automatizado, segredos protegidos); os demais itens chegam com os blocos que os implementam.
 
-Ainda não existem `packages/agent`, `packages/mcp-server` nem `evals/runner` — cada um nasce no seu próprio bloco (ver `docs/hero-project-tarefas.md`): `packages/agent` no D, `packages/mcp-server` no E.
+Bloco D (grafo do agente) está em andamento — D.1 e D.2 prontos. `packages/agent` tem o schema Drizzle da tabela `documentos` (`src/db/schema.ts`: campos do corpus, indicadores em `bigint`, `embedding vector(768)`, índice único em `(ticker, period)` e HNSW com `vector_cosine_ops`) e as migrations em `packages/agent/drizzle/`, com a extensão `vector` numa migration própria, antes da tabela. `pnpm infra:up` sobe só o Postgres local e aplica as migrations (`pnpm db:migrate`); `pnpm infra:down` derruba o compose. `pnpm seed` lê os 80 JSONs, valida com zod, gera os embeddings na Vertex AI e faz upsert por `(ticker, period)` — rodar de novo atualiza, não duplica. O cliente de embeddings fica em `src/providers/embeddings.ts` e devolve o tipo genérico `Embeddings` do LangChain, para o modo DEMO trocar por um fake.
 
-O restante deste arquivo — Stack, Estrutura, Comandos — descreve o **estado-alvo** completo do projeto, não necessariamente o estado atual em todo detalhe. `pnpm seed` ainda não existe como script — é adicionado no D.2.
+**Achados do D.2 que valem saber antes de mexer nos embeddings:** o `VertexAIEmbeddings` faz uma requisição por texto (o "lote de 10" do seed limita a concorrência, não junta textos) e não aceita `taskType` — documentos e perguntas precisam usar o mesmo cliente. O código passa `apiKey: ''` porque uma `GOOGLE_API_KEY` no ambiente faria a biblioteca tentar API key, que a Vertex rejeita com 401, e lê o projeto de `GOOGLE_CLOUD_PROJECT_ID` (não `GOOGLE_CLOUD_PROJECT`, ambígua). O ADC precisa estar logado na mesma conta dona do projeto — ver `docs/gcp-comandos-explicados.md`, seção 10.
+
+Ainda não existem `packages/mcp-server` nem `evals/runner` — cada um nasce no seu próprio bloco (ver `docs/hero-project-tarefas.md`): `packages/mcp-server` no E.
+
+O restante deste arquivo — Stack, Estrutura, Comandos — descreve o **estado-alvo** completo do projeto, não necessariamente o estado atual em todo detalhe.
 
 **Achado do Bloco B que vale saber antes de mexer no coletor:** o código de conta padronizado da CVM (`CD_CONTA`) não é estável entre setores — bancos têm uma árvore de DRE/BPP diferente da industrial, e até dois bancos entre si divergem na posição do lucro líquido. `packages/corpus/src/collect/select-quarters.ts` busca `lucro_liquido` e `patrimonio_liquido` por texto de `DS_CONTA` (com `ST_CONTA_FIXA=S`) por causa disso — não volte a usar código fixo pra esses dois campos sem reler o comentário no topo do arquivo.
 
@@ -79,6 +83,9 @@ pnpm test             # unitários
 pnpm test:e2e         # Playwright
 pnpm lint             # ESLint + Prettier
 pnpm collect          # coleta CVM — só na preparação do material
+pnpm infra:up         # sobe o Postgres local (docker-compose) e aplica as migrations
+pnpm infra:down       # derruba o docker-compose — o banco local perde os dados
+pnpm db:migrate       # aplica as migrations no banco de DATABASE_URL
 pnpm seed             # popula pgvector a partir dos JSONs versionados
 pnpm capstone:check   # verificações de produção
 ```
