@@ -5,15 +5,21 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
     "lint": "eslint src",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "seed": "tsx --env-file-if-exists=../../.env src/seed/run.ts"
   },
   "dependencies": {
+    "@langchain/core": "1.5.2",
+    "@langchain/google-vertexai": "2.3.8",
     "drizzle-orm": "0.45.4",
-    "pg": "8.22.0"
+    "pg": "8.22.0",
+    "zod": "4.4.3"
   },
   "devDependencies": {
+    "@types/pg": "8.21.0",
     "drizzle-kit": "0.31.11"
   }
 }

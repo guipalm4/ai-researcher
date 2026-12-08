@@ -19,6 +19,7 @@ Recursos GCP provisionados no Bloco A, fora do controle de versão (não há Ter
 | Workload Identity Federation | pool `github-actions-pool`, provider `github-actions-provider`, restrito ao repositório `unipds-engenharia-de-ia-aplicada/capstone-project-ai-researcher` via `attribute.repository` |
 | Service account de deploy | `github-actions-deployer@ai-researcher-capstone.iam.gserviceaccount.com` — roles: `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser`, `cloudsql.client`, `secretmanager.secretAccessor`, `cloudbuild.builds.editor`, `firebasehosting.admin` (esta última adicionada no C.5, pro `firebase deploy --only hosting` do workflow) |
 | Firebase Hosting | inicializado no projeto; placeholder do A.6 substituído pelo `firebase.json` versionado e pelo build real do Angular a partir do C.5 |
+| Vertex AI | API `aiplatform.googleapis.com` habilitada no Bloco D (D.2), para os embeddings do `pnpm seed` (`gemini-embedding-001`, 768 dimensões). Não há recurso provisionado: cobra só por uso. A aplicação autentica por ADC e lê o projeto de `GOOGLE_CLOUD_PROJECT_ID` — ver `docs/gcp-comandos-explicados.md`, seção 10 |
 
 Nenhuma credencial foi escrita em arquivo local ou versionado — a senha do `app_user` e a connection string só existem no Secret Manager.
 

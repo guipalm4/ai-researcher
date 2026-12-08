@@ -15,7 +15,8 @@
     "lint": "turbo run lint && prettier --check .",
     "collect": "pnpm --filter @hero/corpus run collect",
     "capstone:check": "tsx scripts/capstone-check.ts",
-    "db:migrate": "pnpm --filter @hero/agent run db:migrate"
+    "db:migrate": "pnpm --filter @hero/agent run db:migrate",
+    "seed": "pnpm --filter @hero/agent run seed"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

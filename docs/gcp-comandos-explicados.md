@@ -20,6 +20,7 @@ O `infra/README.md` descreve **o que** existe. Este arquivo explica **como** foi
 | App Runner, ou Fargate com ALB | Cloud Run | Escala a zero por padrão |
 | S3 + CloudFront, ou Amplify Hosting | Firebase Hosting | Tem CLI e login próprios, separados do `gcloud` |
 | AWS Budgets | Cloud Billing Budgets | Nos dois casos, o alerta avisa, mas não bloqueia gastos |
+| Bedrock | Vertex AI (sendo renomeada para Gemini Enterprise Agent Platform) | A API precisa ser habilitada no projeto, e a aplicação autentica por ADC, não por chave |
 
 ### A diferença mais importante: como o IAM pensa
 
@@ -506,6 +507,57 @@ O orçamento fica na billing account, não no projeto. Ele **avisa por e-mail, m
 
 **Na AWS:** AWS Budgets, com alertas de gasto real e previsto.
 
+## 10. Vertex AI (embeddings do seed)
+
+Esta etapa entrou no Bloco D, não no A. O `pnpm seed` gera o embedding de cada parágrafo do corpus chamando o modelo `gemini-embedding-001` na Vertex AI, e a API ainda não estava ligada no projeto.
+
+```bash
+gcloud services enable aiplatform.googleapis.com \
+  --project="${GOOGLE_CLOUD_PROJECT_ID}"
+
+# Conferir
+gcloud services list --enabled --project="${GOOGLE_CLOUD_PROJECT_ID}" | grep aiplatform
+# aiplatform.googleapis.com    Agent Platform API
+```
+
+O nome exibido já é "Agent Platform API", reflexo da renomeação da Vertex AI para Gemini Enterprise Agent Platform. O nome técnico da API e os endpoints continuam os mesmos.
+
+Não há recurso para criar, como instância ou endpoint. Os modelos Gemini são gerenciados pelo Google: basta a API estar ligada e quem chama ter permissão.
+
+**Como a aplicação se autentica:** por Application Default Credentials (ADC), nunca por chave em arquivo.
+
+- **Na sua máquina:** o ADC vem de `gcloud auth application-default login`. Esse login é diferente do `gcloud auth login`: o primeiro serve às bibliotecas da aplicação, o segundo ao próprio `gcloud`. Se o ADC estiver logado na conta dona do projeto, ela já tem permissão para chamar a Vertex AI. Confira a conta, porque os dois logins podem ficar em contas diferentes (ver "O que deu errado" abaixo).
+- **No Cloud Run:** a chamada sai com a service account de execução (ver seção 6). Hoje ela tem `roles/editor`, que provavelmente já cobre a Vertex AI. Isso só será confirmado quando a API em produção começar a gerar embeddings. A role específica seria `roles/aiplatform.user`.
+
+As variáveis que o código lê ficam no `.env`, documentadas no `.env.example`:
+
+```bash
+MODEL_EMBEDDING=gemini-embedding-001
+GOOGLE_CLOUD_PROJECT_ID=<seu-project-id>
+GOOGLE_CLOUD_LOCATION=us-central1
+```
+
+**O que deu errado:** o primeiro `pnpm seed` falhou com `403 IAM_PERMISSION_DENIED`, sem a permissão `aiplatform.endpoints.predict`. A causa foi confirmada: o `gcloud auth login` e o `gcloud auth application-default login` estavam em **contas Google diferentes**. A conta do `gcloud` era `Owner` do projeto, e foi ela que habilitou a API. A conta do ADC, que é a que o seed usa, não tinha nenhuma role no projeto. Para conferir:
+
+```bash
+# Conta que o gcloud usa
+gcloud config get-value account
+
+# Conta que as bibliotecas da aplicação usam (ADC)
+curl -s "https://oauth2.googleapis.com/tokeninfo?access_token=$(gcloud auth application-default print-access-token)" | grep email
+```
+
+Resolvemos refazendo o `gcloud auth application-default login` com a conta dona do projeto. Não demos role à outra conta: isso abriria o projeto a uma conta que não deveria estar nele.
+
+A mensagem do LangChain mostra só `status code 403`, sem o motivo. Para ver o motivo, repetimos a mesma chamada com `curl`, usando o token do ADC no header `Authorization: Bearer`.
+
+**Duas armadilhas que o código já evita** (`packages/agent/src/providers/embeddings.ts`):
+
+- **`GOOGLE_API_KEY` no ambiente:** quem já usou o Gemini pelo AI Studio costuma ter essa variável definida. A biblioteca `@langchain/google-vertexai` usa essa chave mesmo para a Vertex AI, que só aceita ADC, e a chamada falha com `401`. O código passa `apiKey: ''` para forçar o ADC. Esse erro foi observado em outra máquina que montou este mesmo projeto; aqui ele foi evitado antes de acontecer.
+- **`GOOGLE_CLOUD_PROJECT` ambígua:** várias ferramentas do Google leem essa variável sozinhas, e ela pode estar apontando para outro projeto. Por isso o código usa `GOOGLE_CLOUD_PROJECT_ID`, a mesma deste guia.
+
+**Na AWS:** Amazon Bedrock. Lá também é preciso liberar o acesso aos modelos na conta antes do primeiro uso, e a aplicação autentica pela role da própria identidade, não por chave.
+
 ## Quanto custa deixar ligado
 
 | Recurso | Cobra parado? |
@@ -515,6 +567,7 @@ O orçamento fica na billing account, não no projeto. Ele **avisa por e-mail, m
 | Cloud Run | Não, porque escala a zero |
 | Firebase Hosting e Secret Manager | Devem ficar na cota gratuita neste volume |
 | WIF, IAM e APIs habilitadas | Não |
+| Vertex AI (embeddings) | Não, cobra por token enviado. Um `pnpm seed` completo, com 80 parágrafos curtos, deve custar uma fração de centavo de dólar (estimativa) |
 
 **Pausar o Cloud SQL quase não economiza.** Com a instância parada, o disco continua sendo cobrado e o IP público passa a ser cobrado também. Para zerar o custo, é preciso apagar a instância.
 
