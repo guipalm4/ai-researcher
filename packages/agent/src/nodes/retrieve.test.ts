@@ -36,13 +36,18 @@ const petrDoc: RetrievedDoc = {
   similarity: 0.88,
 };
 
+/** Estado vazio do grafo; cada teste troca só a pergunta. */
+function stateWith(question: string): typeof ResearchState.State {
+  return { question, documents: [], sufficient: false, missingAspects: [], iterations: 0 };
+}
+
 describe('makeRetrieveNode', () => {
   it('gera o embedding da pergunta e busca com ele', async () => {
     const embeddings = new FakeEmbeddings([0.1, 0.2, 0.3]);
     const searchSimilar = vi.fn().mockResolvedValue([petrDoc]);
     const retrieve = makeRetrieveNode({ embeddings, searchSimilar });
 
-    await retrieve({ question: 'Qual a receita da Petrobras no 1T26?', documents: [] });
+    await retrieve(stateWith('Qual a receita da Petrobras no 1T26?'));
 
     expect(embeddings.receivedTexts).toEqual(['Qual a receita da Petrobras no 1T26?']);
     expect(searchSimilar).toHaveBeenCalledWith([0.1, 0.2, 0.3]);
@@ -54,7 +59,7 @@ describe('makeRetrieveNode', () => {
       searchSimilar: () => Promise.resolve([petrDoc]),
     });
 
-    const result = await retrieve({ question: 'Receita da Petrobras?', documents: [] });
+    const result = await retrieve(stateWith('Receita da Petrobras?'));
 
     expect(result).toEqual({ documents: [petrDoc] });
   });
@@ -65,7 +70,7 @@ describe('makeRetrieveNode', () => {
       searchSimilar: () => Promise.resolve([]),
     });
 
-    const result = await retrieve({ question: 'Receita da Petrobras?', documents: [] });
+    const result = await retrieve(stateWith('Receita da Petrobras?'));
 
     expect(result.documents).toEqual([]);
   });
