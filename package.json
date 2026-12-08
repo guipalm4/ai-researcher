@@ -10,6 +10,8 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "infra:up": "docker compose up postgres -d --wait && pnpm db:migrate",
+    "infra:down": "docker compose down",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint && prettier --check .",
