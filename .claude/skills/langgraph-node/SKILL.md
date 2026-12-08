@@ -24,28 +24,28 @@ retrieve → grade → [suficiente]   → answer
 
 ## Estado
 
-Campo novo só entra no estado se mais de um nó o utiliza. Estado é contrato entre nós, não gaveta.
+Campo novo só entra no estado se mais de um nó o utiliza. Estado é contrato entre nós, não gaveta. O estado vive em `packages/agent/src/state.ts` e cresce junto com os nós: cada campo entra no mesmo commit do nó que passa a usá-lo.
+
+O estado é declarado com `StateSchema` e zod. Não use `Annotation.Root`: a documentação do LangGraph.js o trata como legado.
 
 ```ts
-import { Annotation } from '@langchain/langgraph';
+import { ReducedValue, StateSchema } from '@langchain/langgraph';
+import { z } from 'zod';
 
-export const ResearchState = Annotation.Root({
-  question: Annotation<string>,
-  documents: Annotation<RetrievedDoc[]>({
-    reducer: (_prev, next) => next,
-    default: () => [],
-  }),
-  sufficient: Annotation<boolean>,
-  missingAspects: Annotation<string[]>({
-    reducer: (_prev, next) => next,
-    default: () => [],
-  }),
-  iterations: Annotation<number>({
+export const ResearchState = new StateSchema({
+  question: z.string(),
+  documents: z.array(z.custom<RetrievedDoc>()).default(() => []),
+  sufficient: z.boolean().default(false),
+  missingAspects: z.array(z.string()).default(() => []),
+  iterations: new ReducedValue(z.number().default(0), {
     reducer: (prev, next) => prev + next,
-    default: () => 0,
   }),
 });
 ```
+
+Campo sem reducer funciona como "o último valor vence": o valor que o nó devolve substitui o anterior. Só `iterations` precisa de `ReducedValue`, porque cada nó devolve `1` e o estado acumula a soma.
+
+O nó é tipado com os dois helpers do schema: recebe `typeof ResearchState.State` e devolve `typeof ResearchState.Update`, que contém só os campos que ele mudou.
 
 ## Exemplo correto
 
