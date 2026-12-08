@@ -1,8 +1,13 @@
 import { Pool } from 'pg';
 
+// Dois timeouts, porque são duas formas diferentes de o banco "não responder":
+// - connectionTimeoutMillis: o banco nem aceita a conexão (desligado, host errado, rede fora).
+// - query_timeout: a conexão já existe, mas a consulta não volta (banco travado ou pausado).
+// Sem o segundo, um banco travado deixaria o /health pendurado para sempre.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   connectionTimeoutMillis: 2000,
+  query_timeout: 2000,
 });
 
 // Erro em cliente ocioso do pool (ex.: banco derrubou a conexão) emite 'error' no Pool.
